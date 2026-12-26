@@ -35,7 +35,7 @@ object HtmlToMarkdown {
     private fun renderBlock(node: Node, out: StringBuilder, depth: Int) {
         when (node) {
             is TextNode -> {
-                val text = node.wholeText().replace(Regex("\\s+"), " ")
+                val text = node.wholeText.replace(Regex("\\s+"), " ")
                 if (text.isNotBlank() || (text == " " && out.isNotEmpty() &&
                         !out.endsWith("\n") && !out.endsWith(" "))
                 ) out.append(escape(text))
@@ -55,7 +55,7 @@ object HtmlToMarkdown {
                 }
 
                 "pre" -> {
-                    val code = (node.selectFirst("code")?.wholeText() ?: node.wholeText()).trim('\n')
+                    val code = (node.selectFirst("code")?.wholeText ?: node.wholeText).trim('\n')
                     if (code.isNotBlank()) out.append("\n```\n").append(code).append("\n```\n\n")
                 }
 
@@ -136,7 +136,7 @@ object HtmlToMarkdown {
         element.childNodes().joinToString("") { inline(it) }
 
     private fun inline(node: Node): String = when (node) {
-        is TextNode -> escape(node.wholeText().replace(Regex("\\s+"), " "))
+        is TextNode -> escape(node.wholeText.replace(Regex("\\s+"), " "))
 
         is Element -> when (node.tagName().lowercase()) {
             "br" -> "  \n"
