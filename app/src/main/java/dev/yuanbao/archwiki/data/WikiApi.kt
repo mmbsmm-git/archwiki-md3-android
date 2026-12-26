@@ -87,9 +87,14 @@ class WikiApi {
             addQueryParameter("format", "json")
             addQueryParameter("formatversion", "2")
         })
-        val arr = org.json.JSONArray(text)
-        if (arr.length() < 2) return@withContext emptyList()
-        val titles = arr.getJSONArray(1)
+        val titles = try {
+            val arr = org.json.JSONArray(text)
+            if (arr.length() < 2) return@withContext emptyList()
+            arr.getJSONArray(1)
+        } catch (e: Exception) {
+            val obj = JSONObject(text)
+            obj.optJSONArray("1") ?: return@withContext emptyList()
+        }
         (0 until titles.length()).map { titles.getString(it) }
     }
 

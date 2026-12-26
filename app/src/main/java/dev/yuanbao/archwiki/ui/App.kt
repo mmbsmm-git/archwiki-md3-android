@@ -70,7 +70,8 @@ fun ArchWikiApp(vm: WikiViewModel = viewModel()) {
             vm.consumeNotice()
         }
     }
-    BackHandler(enabled = true) { vm.back() }
+    val canGoBack = vm.articleTitle != null || vm.tab != Tab.entries[vm.settings.startPage.coerceIn(0, 2)]
+    BackHandler(enabled = canGoBack) { vm.back() }
 
     CompositionLocalProvider(LocalUriHandler provides handler) {
         Scaffold(

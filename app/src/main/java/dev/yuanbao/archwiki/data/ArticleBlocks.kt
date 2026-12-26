@@ -23,8 +23,10 @@ object ArticleBlocks {
             current.setLength(0)
         }
 
+        var inFence = false
         for (line in markdown.lines()) {
-            val match = heading.find(line.trimEnd())
+            if (line.trimStart().startsWith("```")) inFence = !inFence
+            val match = if (inFence) null else heading.find(line.trimEnd())
             if (match != null) {
                 flush()
                 currentLevel = match.groupValues[1].length
