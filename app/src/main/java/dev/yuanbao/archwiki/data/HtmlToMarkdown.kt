@@ -55,7 +55,7 @@ object HtmlToMarkdown {
                 }
 
                 "pre" -> {
-                    val code = (node.selectFirst("code")?.wholeText ?: node.wholeText).trim('\n')
+                    val code = (node.selectFirst("code")?.wholeText() ?: node.wholeText()).trim('\n')
                     if (code.isNotBlank()) out.append("\n```\n").append(code).append("\n```\n\n")
                 }
 
