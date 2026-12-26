@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.yuanbao.archwiki.data.BrowseData
 import dev.yuanbao.archwiki.data.SearchResult
 import dev.yuanbao.archwiki.data.Settings
 import dev.yuanbao.archwiki.data.Store
@@ -17,7 +18,14 @@ import dev.yuanbao.archwiki.data.WikiPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-enum class Tab { HOME, SEARCH, LIBRARY, SETTINGS }
+enum class Tab { HOME, SEARCH, LIBRARY, SETTINGS, BROWSE }
+
+fun startTabFor(s: Settings): Tab = when (s.startPage) {
+    1 -> Tab.SEARCH
+    2 -> Tab.LIBRARY
+    3 -> Tab.BROWSE
+    else -> Tab.HOME
+}
 
 sealed interface UiState<out T> {
     data object Idle : UiState<Nothing>
@@ -36,7 +44,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
 
     var settings by mutableStateOf(store.settings())
         private set
-    var tab by mutableStateOf(Tab.entries[store.settings().startPage.coerceIn(0, 2)])
+    var tab by mutableStateOf(startTabFor(store.settings()))
         private set
     var articleTitle by mutableStateOf<String?>(null)
         private set
@@ -46,6 +54,10 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     var articleState by mutableStateOf<UiState<WikiPage>>(UiState.Idle)
         private set
     var suggestions by mutableStateOf<List<String>>(emptyList())
+        private set
+    var browsePath by mutableStateOf<List<String>>(emptyList())
+        private set
+    var browseState by mutableStateOf<UiState<BrowseData>>(UiState.Idle)
         private set
     var fromCache by mutableStateOf(false)
         private set
@@ -60,8 +72,10 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun updateSettings(value: Settings) {
+        val tocChanged = value.tocLanguage != settings.tocLanguage
         store.save(value)
         settings = value
+        if (tocChanged && tab == Tab.BROWSE && browsePath.isEmpty()) browseReload()
     }
 
     fun notify(message: String) { notice = message }
@@ -71,6 +85,66 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         tab = value
         articleTitle = null
         articleStack.clear()
+        if (value == Tab.BROWSE && browseState is UiState.Idle) browseReload()
+    }
+
+    private fun tocPageTitle(): String =
+        if (settings.tocLanguage == 1) "Table_of_contents_(简体中文)" else "Table_of_contents"
+
+    private var browseJob: Job? = null
+
+    /** Reload the current browse level: the official TOC page, or a Category's members. */
+    fun browseReload() {
+        if (!wifiOk()) {
+            browseState = UiState.Fail("当前为仅 Wi-Fi 加载，请连接 Wi-Fi")
+            return
+        }
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            browseState = UiState.Loading
+            browseState = try {
+                val current = browsePath.lastOrNull()
+                if (current == null) {
+                    UiState.Ok(BrowseData(tocEntries = api.tableOfContents(tocPageTitle()), isRoot = true))
+                } else {
+                    UiState.Ok(api.categoryMembers(current))
+                }
+            } catch (e: Exception) {
+                UiState.Fail(e.message ?: "目录加载失败")
+            }
+        }
+    }
+
+    fun openCategory(name: String) {
+        val clean = name.trim().replace(' ', '_')
+        if (clean.isEmpty()) return
+        tab = Tab.BROWSE
+        articleTitle = null
+        browsePath = browsePath + clean
+        browseReload()
+    }
+
+    /** Jump from an article's "belongs to" chip straight into that category. */
+    fun browseFromArticle(category: String) {
+        browsePath = emptyList()
+        openCategory(category)
+    }
+
+    fun browseUp() {
+        if (browsePath.isEmpty()) return
+        browsePath = browsePath.dropLast(1)
+        browseReload()
+    }
+
+    fun browseRoot() {
+        browsePath = emptyList()
+        browseReload()
+    }
+
+    /** Breadcrumb jump: keep the first [count] categories of the path. */
+    fun browseTo(count: Int) {
+        browsePath = browsePath.take(count)
+        browseReload()
     }
 
     fun updateQuery(text: String) {
@@ -196,8 +270,13 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
             }
             return true
         }
-        if (tab != Tab.entries[settings.startPage.coerceIn(0, 2)]) {
-            tab = Tab.entries[settings.startPage.coerceIn(0, 2)]
+        if (tab == Tab.BROWSE && browsePath.isNotEmpty()) {
+            browseUp()
+            return true
+        }
+        val home = startTabFor(settings)
+        if (tab != home) {
+            tab = home
             return true
         }
         return false

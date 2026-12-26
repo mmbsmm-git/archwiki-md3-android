@@ -25,6 +25,7 @@ data class WikiPage(
     val markdown: String,
     val sections: List<WikiSection>,
     val updated: String = "",
+    val categories: List<String> = emptyList(),
 )
 
 class WikiApi {
@@ -139,7 +140,109 @@ class WikiApi {
             markdown = HtmlToMarkdown.convert(parse.optString("text"), codeLanguageLabel),
             sections = sections,
             updated = lastModified(realTitle),
+            categories = categoriesOf(realTitle),
         )
+    }
+
+    /** Parse the official "Table of contents" page into an indented, clickable tree. */
+    suspend fun tableOfContents(pageTitle: String): List<TocEntry> = withContext(Dispatchers.IO) {
+        val root = JSONObject(get(url {
+            addQueryParameter("action", "parse")
+            addQueryParameter("page", pageTitle)
+            addQueryParameter("prop", "text")
+            addQueryParameter("format", "json")
+            addQueryParameter("formatversion", "2")
+        }))
+        val error = root.optJSONObject("error")
+        if (error != null) throw IllegalStateException(error.optString("info", "目录页不存在"))
+        val html = root.optJSONObject("parse")?.optString("text").orEmpty()
+        val doc = Jsoup.parseBodyFragment(html, SITE)
+        doc.select("script,style,.mw-editsection,.mw-toc,.toc,#toc,sup.reference").remove()
+        val content = doc.selectFirst(".mw-parser-output") ?: doc.body()
+        val entries = mutableListOf<TocEntry>()
+        val countRegex = Regex("\\(\\s*(\\d+)\\s*\\)$")
+        content.select("li").forEach { li ->
+            val a = li.selectFirst("a[href]") ?: return@forEach
+            val title = pageTitleFromHref(a.attr("href")) ?: return@forEach
+            if (title.contains(":")) {
+                // Skip interwiki / special links that aren't Category: entries.
+                if (!title.startsWith("Category:")) return@forEach
+            }
+            val prefix = li.ownText().trim()
+            val raw = (prefix + a.text().trim()).trim()
+            if (raw.isEmpty() || raw.length > 90) return@forEach
+            val count = countRegex.find(raw)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val label = countRegex.replace(raw, "").trim()
+            val depth = (li.parents().count { it.tagName() == "ul" || it.tagName() == "ol" } - 1)
+                .coerceIn(0, 4)
+            entries.add(TocEntry(label, count, depth, title, title.startsWith("Category:")))
+        }
+        entries.distinctBy { it.target }
+    }
+
+    /** Members of a Category: page — subcategories and articles. */
+    suspend fun categoryMembers(category: String): BrowseData = withContext(Dispatchers.IO) {
+        val cmTitle = if (category.startsWith("Category:")) category else "Category:$category"
+        val root = JSONObject(get(url {
+            addQueryParameter("action", "query")
+            addQueryParameter("list", "categorymembers")
+            addQueryParameter("cmtitle", cmTitle)
+            addQueryParameter("cmtype", "page|subcat")
+            addQueryParameter("cmprop", "title|type")
+            addQueryParameter("cmlimit", "500")
+            addQueryParameter("format", "json")
+            addQueryParameter("formatversion", "2")
+        }))
+        val arr = root.optJSONObject("query")?.optJSONArray("categorymembers")
+            ?: return@withContext BrowseData(isRoot = false)
+        val subs = mutableListOf<CategoryEntry>()
+        val pages = mutableListOf<CategoryEntry>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val title = item.optString("title")
+            if (title.isBlank()) continue
+            val isCat = item.optString("type") == "subcat" || item.optInt("ns") == 14 ||
+                title.startsWith("Category:")
+            val entry = CategoryEntry(
+                title = title.removePrefix("Category:").replace('_', ' '),
+                isCategory = isCat,
+            )
+            if (isCat) subs += entry else pages += entry
+        }
+        BrowseData(subCategories = subs, pages = pages, isRoot = false)
+    }
+
+    /** Categories an article belongs to, without the "Category:" prefix. */
+    private fun categoriesOf(title: String): List<String> = try {
+        val root = JSONObject(get(url {
+            addQueryParameter("action", "query")
+            addQueryParameter("prop", "categories")
+            addQueryParameter("titles", title)
+            addQueryParameter("cllimit", "50")
+            addQueryParameter("format", "json")
+            addQueryParameter("formatversion", "2")
+        }))
+        val page = root.optJSONObject("query")?.optJSONArray("pages")?.optJSONObject(0)
+        val arr = page?.optJSONArray("categories")
+        if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { i ->
+            arr.optJSONObject(i)?.optString("title")?.removePrefix("Category:")
+        }.filter { it.isNotBlank() }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    private fun pageTitleFromHref(href: String): String? {
+        val raw = when {
+            href.startsWith("/title/") -> href.removePrefix("/title/")
+            href.contains("/title/") -> href.substringAfter("/title/")
+            else -> return null
+        }.substringBefore('#').substringBefore('?')
+        if (raw.isBlank() || raw.startsWith("Special:") || raw.startsWith("File:")) return null
+        return try {
+            java.net.URLDecoder.decode(raw, "UTF-8").replace(' ', '_')
+        } catch (e: Exception) {
+            raw
+        }
     }
 
     private fun lastModified(title: String): String = try {

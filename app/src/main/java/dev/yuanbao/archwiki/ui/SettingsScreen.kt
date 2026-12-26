@@ -146,8 +146,12 @@ fun SettingsScreen(vm: WikiViewModel) {
                 SettingSwitch("缓存最近阅读", "断网或仅 Wi-Fi 时显示上次内容", s.cacheRecent,
                     { vm.updateSettings(s.copy(cacheRecent = it)) })
                 SettingAction("清除离线缓存", "当前约 ${vm.cacheSize() / 1024} KB") { vm.clearCache() }
-                SettingChoice("默认起始页", "启动与返回键的落脚页", listOf("简介", "搜索", "收藏"),
+                SettingChoice("默认起始页", "启动与返回键的落脚页", listOf("简介", "搜索", "收藏", "目录"),
                     s.startPage) { vm.updateSettings(s.copy(startPage = it)) }
+                SettingChoice("Wiki 目录语言", "官方 Table of contents 分类树",
+                    listOf("英文", "简体中文"), s.tocLanguage) {
+                    vm.updateSettings(s.copy(tocLanguage = it))
+                }
                 SettingSwitch("显示更新时间", "文章底部展示页面最后修订日期", s.showUpdatedTime,
                     { vm.updateSettings(s.copy(showUpdatedTime = it)) })
                 SettingSwitch("主页快捷入口", "显示常用页面芯片", s.showQuickLinks,

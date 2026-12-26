@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
@@ -64,6 +65,7 @@ fun ArticleScreen(vm: WikiViewModel, title: String) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var showToc by remember { mutableStateOf(false) }
+    var showCategories by remember { mutableStateOf(false) }
     val settings = vm.settings
 
     when (val state = vm.articleState) {
@@ -121,6 +123,8 @@ fun ArticleScreen(vm: WikiViewModel, title: String) {
                             }
                         },
                         onToc = { showToc = true },
+                        categoryCount = page.categories.size,
+                        onCategories = { showCategories = true },
                     )
                     LazyColumn(
                         state = listState,
@@ -153,6 +157,45 @@ fun ArticleScreen(vm: WikiViewModel, title: String) {
                         modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                     ) {
                         Icon(Icons.Default.List, contentDescription = "目录")
+                    }
+                }
+            }
+
+            if (showCategories) {
+                ModalBottomSheet(onDismissRequest = { showCategories = false }) {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        Text("所属分类", style = MaterialTheme.typography.titleLarge)
+                        Text("点击可在 Wiki 目录中浏览该分类",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(12.dp))
+                        if (page.categories.isEmpty()) {
+                            Text("这个页面没有登记分类", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            LazyColumn(Modifier.fillMaxWidth()) {
+                                itemsIndexed(page.categories) { _, category ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 10.dp)
+                                            .clickable {
+                                                showCategories = false
+                                                vm.browseFromArticle(category)
+                                            },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Default.Folder, contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme.primary)
+                                        Spacer(Modifier.size(12.dp))
+                                        Text(category.replace('_', ' '),
+                                            style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(24.dp))
                     }
                 }
             }
@@ -201,13 +244,18 @@ private fun ArticleActions(
     onShare: () -> Unit,
     onOpenSite: () -> Unit,
     onToc: () -> Unit,
+    categoryCount: Int,
+    onCategories: () -> Unit,
 ) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AssistChip(onClick = onToc, label = { Text("目录") }, leadingIcon = {
+        AssistChip(onClick = onToc, label = { Text("章节目录") }, leadingIcon = {
             Icon(Icons.Default.List, contentDescription = null, modifier = Modifier.size(18.dp))
+        })
+        AssistChip(onClick = onCategories, label = { Text("所属分类 ($categoryCount)") }, leadingIcon = {
+            Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
         })
         AssistChip(onClick = onBookmark, label = { Text(if (bookmarked) "已收藏" else "收藏") }, leadingIcon = {
             Icon(if (bookmarked) Icons.Default.Star else Icons.Default.StarBorder,

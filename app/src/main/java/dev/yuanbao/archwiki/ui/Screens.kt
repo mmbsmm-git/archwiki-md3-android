@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -115,6 +116,9 @@ fun HomeScreen(vm: WikiViewModel) {
                 })
                 AssistChip(onClick = { vm.selectTab(Tab.SEARCH) }, label = { Text("开始搜索") }, leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                })
+                AssistChip(onClick = { vm.selectTab(Tab.BROWSE) }, label = { Text("Wiki 目录") }, leadingIcon = {
+                    Icon(Icons.Default.AccountTree, contentDescription = null, modifier = Modifier.size(18.dp))
                 })
             }
         }

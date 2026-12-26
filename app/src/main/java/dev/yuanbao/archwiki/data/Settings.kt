@@ -23,7 +23,8 @@ data class Settings(
     val saveSearchHistory: Boolean = true,
     val wifiOnly: Boolean = false,
     val cacheRecent: Boolean = true,
-    val startPage: Int = 0, // 0 首页 / 1 搜索 / 2 收藏
+    val startPage: Int = 0, // 0 简介 / 1 搜索 / 2 收藏 / 3 目录
+    val tocLanguage: Int = 0, // 0 英文目录 / 1 简体中文目录
     val showUpdatedTime: Boolean = true,
     val showQuickLinks: Boolean = true,
     val externalLinkConfirm: Boolean = false,

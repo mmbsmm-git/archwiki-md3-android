@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -70,7 +71,8 @@ fun ArchWikiApp(vm: WikiViewModel = viewModel()) {
             vm.consumeNotice()
         }
     }
-    val canGoBack = vm.articleTitle != null || vm.tab != Tab.entries[vm.settings.startPage.coerceIn(0, 2)]
+    val canGoBack = vm.articleTitle != null || vm.tab != startTabFor(vm.settings) ||
+        (vm.tab == Tab.BROWSE && vm.browsePath.isNotEmpty())
     BackHandler(enabled = canGoBack) { vm.back() }
 
     CompositionLocalProvider(LocalUriHandler provides handler) {
@@ -89,6 +91,7 @@ fun ArchWikiApp(vm: WikiViewModel = viewModel()) {
                         Tab.SEARCH -> SearchScreen(vm)
                         Tab.LIBRARY -> LibraryScreen(vm)
                         Tab.SETTINGS -> SettingsScreen(vm)
+                        Tab.BROWSE -> BrowseScreen(vm)
                     }
                 }
             }
@@ -108,6 +111,8 @@ private fun AppTopBar(vm: WikiViewModel) {
                     vm.tab == Tab.HOME -> "ArchWiki · 项目简介"
                     vm.tab == Tab.SEARCH -> "全文搜索"
                     vm.tab == Tab.LIBRARY -> "收藏与历史"
+                    vm.tab == Tab.BROWSE -> vm.browsePath.lastOrNull()?.replace('_', ' ')
+                        ?: "Wiki 目录"
                     else -> "设置"
                 },
                 maxLines = 1,
@@ -139,6 +144,12 @@ private fun AppNavigationBar(vm: WikiViewModel) {
             onClick = { vm.selectTab(Tab.HOME) },
             icon = { Icon(Icons.Default.Home, contentDescription = null) },
             label = { Text("简介") },
+        )
+        NavigationBarItem(
+            selected = vm.tab == Tab.BROWSE,
+            onClick = { vm.selectTab(Tab.BROWSE) },
+            icon = { Icon(Icons.Default.AccountTree, contentDescription = null) },
+            label = { Text("目录") },
         )
         NavigationBarItem(
             selected = vm.tab == Tab.SEARCH,

@@ -31,6 +31,7 @@ class Store(context: Context) {
         wifiOnly = prefs.getBoolean("wifiOnly", false),
         cacheRecent = prefs.getBoolean("cacheRecent", true),
         startPage = prefs.getInt("startPage", 0),
+        tocLanguage = prefs.getInt("tocLanguage", 0),
         showUpdatedTime = prefs.getBoolean("showUpdatedTime", true),
         showQuickLinks = prefs.getBoolean("showQuickLinks", true),
         externalLinkConfirm = prefs.getBoolean("externalLinkConfirm", false),
@@ -57,6 +58,7 @@ class Store(context: Context) {
             .putBoolean("wifiOnly", s.wifiOnly)
             .putBoolean("cacheRecent", s.cacheRecent)
             .putInt("startPage", s.startPage)
+            .putInt("tocLanguage", s.tocLanguage)
             .putBoolean("showUpdatedTime", s.showUpdatedTime)
             .putBoolean("showQuickLinks", s.showQuickLinks)
             .putBoolean("externalLinkConfirm", s.externalLinkConfirm)
@@ -119,12 +121,15 @@ class Store(context: Context) {
             page.sections.forEach {
                 sections.put(JSONObject().put("level", it.level).put("title", it.title).put("anchor", it.anchor))
             }
+            val cats = JSONArray()
+            page.categories.forEach { cats.put(it) }
             val obj = JSONObject()
                 .put("title", page.title)
                 .put("markdown", page.markdown)
                 .put("updated", page.updated)
                 .put("savedAt", System.currentTimeMillis())
                 .put("sections", sections)
+                .put("categories", cats)
             cacheFile(page.title).writeText(obj.toString())
         } catch (e: Exception) {
             // Cache is best-effort only.
@@ -140,7 +145,11 @@ class Store(context: Context) {
                 val s = arr.optJSONObject(i) ?: return@mapNotNull null
                 WikiSection(s.optInt("level", 1), s.optString("title"), s.optString("anchor"))
             }
-            WikiPage(obj.optString("title", title), obj.optString("markdown"), sections, obj.optString("updated"))
+            val catArr = obj.optJSONArray("categories")
+            val cats = if (catArr == null) emptyList() else
+                (0 until catArr.length()).mapNotNull { catArr.optString(it) }
+            WikiPage(obj.optString("title", title), obj.optString("markdown"), sections,
+                obj.optString("updated"), cats)
         }
     } catch (e: Exception) {
         null
