@@ -44,7 +44,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.jsoup:jsoup:1.19.2")
+    implementation("org.jsoup:jsoup:1.18.3")
 
     // Native (non-WebView) Markdown rendering with Material 3 defaults.
     implementation("com.mikepenz:multiplatform-markdown-renderer:0.35.0")
