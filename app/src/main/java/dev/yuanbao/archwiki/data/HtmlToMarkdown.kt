@@ -15,7 +15,7 @@ import org.jsoup.nodes.TextNode
 object HtmlToMarkdown {
     const val PAGE_SCHEME = "archwiki://page/"
 
-    fun convert(html: String): String {
+    fun convert(html: String, codeLanguageLabel: Boolean = true): String {
         val doc = Jsoup.parseBodyFragment(html, WikiApi.SITE)
         doc.select(
             "script,style,.mw-editsection,.navbox,.mw-toc,.toc,#toc,.printfooter," +
@@ -25,14 +25,14 @@ object HtmlToMarkdown {
         ).remove()
         val root = doc.selectFirst(".mw-parser-output") ?: doc.body()
         val out = StringBuilder()
-        root.childNodes().forEach { renderBlock(it, out, 0) }
+        root.childNodes().forEach { renderBlock(it, out, 0, codeLanguageLabel) }
         return out.toString()
             .replace(Regex("[ \\t]+\\n"), "\n")
             .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
     }
 
-    private fun renderBlock(node: Node, out: StringBuilder, depth: Int) {
+    private fun renderBlock(node: Node, out: StringBuilder, depth: Int, langLabel: Boolean) {
         when (node) {
             is TextNode -> {
                 val text = node.wholeText.replace(Regex("\\s+"), " ")
@@ -55,8 +55,10 @@ object HtmlToMarkdown {
                 }
 
                 "pre" -> {
-                    val code = (node.selectFirst("code")?.wholeText() ?: node.wholeText()).trim('\n')
-                    if (code.isNotBlank()) out.append("\n```\n").append(code).append("\n```\n\n")
+                    val codeEl = node.selectFirst("code")
+                    val code = (codeEl?.wholeText() ?: node.wholeText()).trim('\n')
+                    val lang = if (langLabel) guessLanguage(node, codeEl) else ""
+                    if (code.isNotBlank()) out.append("\n```").append(lang).append('\n').append(code).append("\n```\n\n")
                 }
 
                 "ul", "ol" -> {
@@ -72,7 +74,7 @@ object HtmlToMarkdown {
                         }
                         out.append("  ".repeat(depth)).append(marker).append(line.toString().trim()).append("\n")
                         li.children().filter { it.tagName() == "ul" || it.tagName() == "ol" }
-                            .forEach { renderBlock(it, out, depth + 1) }
+                            .forEach { renderBlock(it, out, depth + 1, langLabel) }
                     }
                     out.append("\n")
                 }
@@ -90,13 +92,20 @@ object HtmlToMarkdown {
                     if (node.hasClass("archwiki-template-box") || node.hasClass("archwiki-template-message")) {
                         renderAdmonition(node, out)
                     } else if (node.isBlock) {
-                        node.childNodes().forEach { renderBlock(it, out, depth) }
+                        node.childNodes().forEach { renderBlock(it, out, depth, langLabel) }
                     } else {
                         out.append(inline(node))
                     }
                 }
             }
         }
+    }
+
+    private fun guessLanguage(pre: Element, code: Element?): String {
+        val raw = ((code?.className() ?: "") + " " + pre.className()).lowercase()
+        return listOf("bash", "shell", "sh", "python", "json", "yaml", "ini", "conf", "c", "cpp",
+            "rust", "go", "java", "kotlin", "xml", "html", "css", "sql", "text", "console")
+            .firstOrNull { raw.contains(it) } ?: ""
     }
 
     private fun renderAdmonition(node: Element, out: StringBuilder) {
@@ -147,7 +156,7 @@ object HtmlToMarkdown {
             "a" -> link(node)
             "img" -> {
                 val src = node.attr("abs:src")
-                val alt = node.attr("alt").ifBlank { "image" }
+                val alt = node.attr("alt").ifBlank { "图片" }
                 if (src.isBlank()) escape(alt) else "[🖼 $alt]($src)"
             }
             "span" -> if (node.hasClass("searchmatch")) "**${inlineChildren(node).trim()}**" else inlineChildren(node)
@@ -160,7 +169,7 @@ object HtmlToMarkdown {
 
     private fun link(node: Element): String {
         val href = node.attr("href")
-        val label = inlineChildren(node).trim().ifBlank { node.text().trim() }.ifBlank { "link" }
+        val label = inlineChildren(node).trim().ifBlank { node.text().trim() }.ifBlank { "链接" }
         return when {
             href.isBlank() || href.startsWith("#") -> label
             href.startsWith("/title/") -> {
