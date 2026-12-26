@@ -26,12 +26,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -145,19 +143,19 @@ private fun AppTopBar(vm: WikiViewModel) {
                     }
                     IconButton(onClick = { vm.toggleBookmark(title) }) {
                         Icon(
-                            if (vm.isBookmarked(title)) Icons.Default.Star else Icons.Default.StarBorder,
+                            Icons.Default.Star,
                             contentDescription = "收藏",
+                            tint = if (vm.isBookmarked(title)) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = {
+                    TextButton(onClick = {
                         runCatching {
                             context.startActivity(
                                 Intent(Intent.ACTION_VIEW, Uri.parse("${WikiApi.SITE}/title/$title"))
                             )
                         }
-                    }) {
-                        Icon(Icons.Default.OpenInNew, contentDescription = "在浏览器打开")
-                    }
+                    }) { Text("官网") }
                 }
                 else -> {}
             }
@@ -250,7 +248,7 @@ private fun LinkRow(title: String, vm: WikiViewModel) {
         headlineContent = { Text(title.replace('_', ' '), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingContent = {
             Icon(
-                if (vm.isBookmarked(title)) Icons.Default.Star else Icons.Default.History,
+                if (vm.isBookmarked(title)) Icons.Default.Star else Icons.Default.Refresh,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.primary,
